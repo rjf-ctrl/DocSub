@@ -1,0 +1,6 @@
+# DATA
+*.db
+ClinicData
+
+#secrets
+.env
