@@ -2,7 +2,7 @@
 
 - A *lightweight EMR* for a single doctor who works across several hospitals.
 - Reception (front desk) at each hospital *registers patients into a queue*; the doctor syncs the queue when they arrives on site, sees patients, and checks them off.
--  Maintains a *searchable patient base*, with a timeine of visits, hsiotry of treatment snad illness
+-  Maintains a *searchable patient base*, with a timeline of visits, hisotry of treatmenta and illness
 - Searchable/updatable  *medicines base* for easy prescription
 
 ---
