@@ -1,13 +1,10 @@
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utc_now
 from app.db import Base
-
-
-def utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 class User(Base):

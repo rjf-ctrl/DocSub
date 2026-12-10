@@ -13,8 +13,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utc_now
 from app.db import Base
-from app.models.user import utc_now
 
 
 def new_uuid() -> str:
@@ -25,13 +25,16 @@ class QueueEntry(Base):
     __tablename__ = "queue_entries"
     __table_args__ = (
         UniqueConstraint("queue_date", "token_no", name="uq_queue_entries_date_token"),
+        UniqueConstraint("request_id", name="uq_queue_entries_request_id"),
         CheckConstraint(
             "status IN ('waiting', 'completed', 'cancelled')",
             name="ck_queue_entries_status",
         ),
+        CheckConstraint("token_no > 0", name="ck_queue_entries_token_no"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    request_id: Mapped[str] = mapped_column(String(36), unique=True, nullable=False)
     token_no: Mapped[int] = mapped_column(Integer, nullable=False)
     queue_date: Mapped[date] = mapped_column(Date, nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)

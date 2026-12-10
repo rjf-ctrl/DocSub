@@ -1,8 +1,8 @@
-"""create users queue_entries and audit_log
+"""initial desk schema
 
-Revision ID: 5e1cb162129b
+Revision ID: 67bd3ad46dc2
 Revises:
-Create Date: 2026-12-08 23:29:36.016808
+Create Date: 2026-12-10 18:58:28.942315
 
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "5e1cb162129b"
+revision: str = "67bd3ad46dc2"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
@@ -52,6 +52,7 @@ def upgrade() -> None:
     op.create_table(
         "queue_entries",
         sa.Column("id", sa.String(length=36), nullable=False),
+        sa.Column("request_id", sa.String(length=36), nullable=False),
         sa.Column("token_no", sa.Integer(), nullable=False),
         sa.Column("queue_date", sa.Date(), nullable=False),
         sa.Column("name", sa.String(length=200), nullable=False),
@@ -70,6 +71,7 @@ def upgrade() -> None:
             "status IN ('waiting', 'completed', 'cancelled')",
             name="ck_queue_entries_status",
         ),
+        sa.CheckConstraint("token_no > 0", name="ck_queue_entries_token_no"),
         sa.ForeignKeyConstraint(
             ["created_by"],
             ["users.id"],
@@ -78,6 +80,8 @@ def upgrade() -> None:
         sa.UniqueConstraint(
             "queue_date", "token_no", name="uq_queue_entries_date_token"
         ),
+        sa.UniqueConstraint("request_id"),
+        sa.UniqueConstraint("request_id", name="uq_queue_entries_request_id"),
     )
     with op.batch_alter_table("queue_entries", schema=None) as batch_op:
         batch_op.create_index(batch_op.f("ix_queue_entries_rev"), ["rev"], unique=True)
