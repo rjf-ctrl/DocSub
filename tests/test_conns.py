@@ -35,3 +35,4 @@ def test_pragmas_apply_to_every_connection(engine):
         )
         for conn in [conn1, conn2]:
             assert conn.execute(text("PRAGMA foreign_keys")).scalar() == 1
+            conn.rollback()

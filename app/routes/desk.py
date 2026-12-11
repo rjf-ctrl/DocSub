@@ -1,0 +1,122 @@
+import uuid
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from sqlalchemy.orm import Session
+
+from app.db import get_session
+from app.deps import AuthContext, require_role
+from app.services import queue
+from app.services.errors import InvalidTransition, NotFound
+from app.web import templates
+
+router = APIRouter(prefix="/desk")
+reception_only = require_role("reception")
+
+
+def _ctx(ctx: AuthContext, **extra):
+    return {"user": ctx.user, "csrf_token": ctx.csrf_token, **extra}
+
+
+@router.get("")
+def desk_page(
+    request: Request,
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    return templates.TemplateResponse(
+        request,
+        "desk.html",
+        _ctx(
+            ctx, entries=queue.list_waiting(db), request_id=str(uuid.uuid4()), values={}
+        ),
+    )
+
+
+@router.get("/queue")
+def queue_partial(
+    request: Request,
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    # Polled every 10s: the doctor's sync can complete entries behind our back.
+    return templates.TemplateResponse(
+        request, "_queue.html", _ctx(ctx, entries=queue.list_waiting(db), oob=False)
+    )
+
+
+@router.post("/entries")
+def add_entry(
+    request: Request,
+    request_id: str = Form(...),
+    name: str = Form(""),
+    place: str = Form(""),
+    phone: str = Form(""),
+    age: str = Form(""),
+    sex: str = Form(""),
+    op_no: str = Form(""),
+    visit: str = Form("first"),
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    try:
+        uuid.UUID(request_id)
+    except ValueError:
+        raise HTTPException(400, "bad request_id") from None
+
+    values = dict(
+        name=name, place=place, phone=phone, age=age, sex=sex, op_no=op_no, visit=visit
+    )
+    age = age.strip()
+    error = None
+    entry = None
+    if age and not (age.isdigit() and 0 < int(age) < 130):
+        error = "Age must be a number between 1 and 129"
+    elif not name.strip():
+        error = "Name is required"
+    else:
+        entry = queue.add_entry(
+            db,
+            user_id=ctx.user.id,
+            request_id=request_id,
+            name=name,
+            place=place.strip() or None,
+            phone=phone.strip() or None,
+            age=int(age) if age else None,
+            sex=sex or None,
+            op_no=op_no.strip() or None,
+            is_first_visit=(visit != "returning"),
+        )
+
+    # htmx doesn't swap 4xx responses, so validation errors come back as 200
+    # with the form re-rendered.
+    # On error keep the same request_id and values; on success rotate to a fresh id.
+    return templates.TemplateResponse(
+        request,
+        "_entry_response.html",
+        _ctx(
+            ctx,
+            entries=queue.list_waiting(db),
+            request_id=request_id if error else str(uuid.uuid4()),
+            values=values if error else {},
+            error=error,
+            added=entry,
+        ),
+    )
+
+
+@router.post("/entries/{entry_id}/cancel")
+def cancel_entry(
+    entry_id: str,
+    request: Request,
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    try:
+        queue.cancel(db, entry_id=entry_id, user_id=ctx.user.id)
+    except NotFound:
+        raise HTTPException(404) from None
+    except InvalidTransition:
+        pass  # doctor already completed it; just refresh the list
+    return templates.TemplateResponse(
+        request, "_queue.html", _ctx(ctx, entries=queue.list_waiting(db), oob=False)
+    )

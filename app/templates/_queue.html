@@ -1,0 +1,27 @@
+<div id="queue" hx-get="/desk/queue" hx-trigger="every 10s" hx-swap="outerHTML"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <h2>Waiting ({{ entries|length }})</h2>
+  {% if entries %}
+  <table>
+    <thead><tr><th>Token</th><th>Name</th><th>Age/Sex</th><th>Place</th><th>Phone</th><th>OP no.</th><th></th><th></th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+      <tr>
+        <td><strong>{{ e.token_no }}</strong></td>
+        <td>{{ e.name }}</td>
+        <td>{{ e.age or "" }}{% if e.age and e.sex %} / {% endif %}{{ e.sex or "" }}</td>
+        <td>{{ e.place or "" }}</td>
+        <td>{{ e.phone or "" }}</td>
+        <td>{{ e.op_no or "" }}</td>
+        <td>{{ "New" if e.is_first_visit else "Returning" }}</td>
+        <td>
+          <button class="link" hx-post="/desk/entries/{{ e.id }}/cancel" hx-target="#queue"
+                  hx-swap="outerHTML" hx-confirm="Cancel token {{ e.token_no }} ({{ e.name }})?">Cancel</button>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Nobody waiting.</p>
+  {% endif %}
+</div>

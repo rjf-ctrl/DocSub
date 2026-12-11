@@ -29,6 +29,12 @@ def make_engine(url: str) -> Engine:
         cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
 
+    @event.listens_for(engine, "begin")
+    def on_begin(connection):
+        """Take the write lock up front, so read-then-write logic
+        (like "next token = max + 1") can't interleave with another request."""
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+
     return engine
 
 

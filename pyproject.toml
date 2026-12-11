@@ -12,6 +12,8 @@ dependencies = [
     "pydantic",
     "jinja2",
     "tzdata>=2026.6",
+    "argon2-cffi>=25.1.0",
+    "python-multipart>=0.0.34",
 ]
 
 [dependency-groups]
@@ -41,4 +43,7 @@ select = [
     "I",   # import sorting
     "B",   # likely bugs (flake8-bugbear)
     "UP",  # modernise syntax for your Python version
+]
+ignore = [
+    "B008", # FastAPI depends on dependency calls in route argument defaults
 ]
