@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app import clock
 from app.models.session import UserSession
 from app.models.user import User
-from app.security import DUMMY_HASH, verify_password
+from app.security import DUMMY_HASH, hash_password, verify_password
 from app.services import audit
 
 SESSION_TTL = timedelta(hours=12)
@@ -74,3 +74,10 @@ def delete_session(db: Session, token: str, user_id: int) -> None:
         db, user_id=user_id, entity="user", entity_id=str(user_id), action="logout"
     )
     db.commit()
+
+
+def create_user(db: Session, *, username: str, password: str, role: str) -> User:
+    user = User(username=username, password_hash=hash_password(password), role=role)
+    db.add(user)
+    db.commit()
+    return user
