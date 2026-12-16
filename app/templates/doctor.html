@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}DocSub: outstanding patients{% endblock %}
+{% block body %}
+<header><strong>DocSub Doctor</strong><button class="link" hx-post="/logout">Log out</button></header>
+<main class="cols">
+  <form class="stack" hx-post="/pair" hx-target="#list" hx-swap="innerHTML">
+    <h2>Pair a hospital</h2>
+    <label>Desk server address <input name="base_url" required placeholder="http://192.168.1.10:8000"></label>
+    <label>Pairing code <input name="code" required autocomplete="off"></label>
+    <button>Pair</button>
+  </form>
+  <section
+    id="list"
+    hx-post="/sync"
+    hx-trigger="load, every 15s"
+    hx-target="#list"
+    hx-swap="innerHTML"
+    hx-sync="this:drop"
+  >{% include "_outstanding.html" %}</section>
+</main>
+{% endblock %}

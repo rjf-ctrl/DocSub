@@ -18,6 +18,10 @@ class NotAuthenticated(Exception):
     """Handled in main.py: redirect to /login (or HX-Redirect for HTMX calls)."""
 
 
+def session_cookie_name(request: Request) -> str:
+    return getattr(request.app.state, "session_cookie_name", SESSION_COOKIE)
+
+
 @dataclass
 class AuthContext:
     user: User
@@ -25,7 +29,7 @@ class AuthContext:
 
 
 def current_auth(request: Request, db: Session = Depends(get_session)) -> AuthContext:
-    token = request.cookies.get(SESSION_COOKIE)
+    token = request.cookies.get(session_cookie_name(request))
     found = auth_service.lookup(db, token) if token else None
     if found is None:
         raise NotAuthenticated

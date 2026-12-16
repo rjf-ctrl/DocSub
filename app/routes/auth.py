@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.deps import SESSION_COOKIE, AuthContext, current_auth
+from app.deps import AuthContext, current_auth, session_cookie_name
 from app.services import auth as auth_service
 from app.web import templates
 
@@ -39,7 +39,7 @@ def login(
     token = auth_service.create_session(db, user)
     resp = RedirectResponse("/desk", status_code=303)
     resp.set_cookie(
-        SESSION_COOKIE,
+        session_cookie_name(request),
         token,
         httponly=True,
         secure=COOKIE_SECURE,
@@ -55,7 +55,8 @@ def logout(
     ctx: AuthContext = Depends(current_auth),
     db: Session = Depends(get_session),
 ):
-    auth_service.delete_session(db, request.cookies[SESSION_COOKIE], ctx.user.id)
+    cookie_name = session_cookie_name(request)
+    auth_service.delete_session(db, request.cookies[cookie_name], ctx.user.id)
     resp = Response(status_code=204, headers={"HX-Redirect": "/login"})
-    resp.delete_cookie(SESSION_COOKIE)
+    resp.delete_cookie(cookie_name)
     return resp
