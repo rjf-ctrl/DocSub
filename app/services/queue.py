@@ -106,11 +106,25 @@ def list_waiting(session: Session, on_date=None) -> list[QueueEntry]:
     )
 
 
+def list_since(session: Session, since_rev: int, limit: int = 500) -> list[QueueEntry]:
+    """Every entry (any status) changed after since_rev, oldest change first.
+    Cancelled ones are included so the doctor's copy stays correct."""
+    return list(
+        session.scalars(
+            select(QueueEntry)
+            .where(QueueEntry.rev > since_rev)
+            .order_by(QueueEntry.rev)
+            .limit(limit)
+        )
+    )
+
+
 def _transition(
     session: Session,
     *,
     entry_id: str,
     user_id: int | None,
+    device_id: int | None,
     target: str,
     action: str,
 ) -> QueueEntry:
@@ -139,6 +153,7 @@ def _transition(
     audit.record(
         session,
         user_id=user_id,
+        device_id=device_id,
         entity="queue_entry",
         entity_id=entry.id,
         action=action,
@@ -150,14 +165,34 @@ def _transition(
 
 
 def mark_completed(
-    session: Session, *, entry_id: str, user_id: int | None
+    session: Session,
+    *,
+    entry_id: str,
+    user_id: int | None = None,
+    device_id: int | None = None,
 ) -> QueueEntry:
     return _transition(
-        session, entry_id=entry_id, user_id=user_id, target=COMPLETED, action="complete"
+        session,
+        entry_id=entry_id,
+        user_id=user_id,
+        device_id=device_id,
+        target=COMPLETED,
+        action="complete",
     )
 
 
-def cancel(session: Session, *, entry_id: str, user_id: int | None) -> QueueEntry:
+def cancel(
+    session: Session,
+    *,
+    entry_id: str,
+    user_id: int | None = None,
+    device_id: int | None = None,
+) -> QueueEntry:
     return _transition(
-        session, entry_id=entry_id, user_id=user_id, target=CANCELLED, action="cancel"
+        session,
+        entry_id=entry_id,
+        user_id=user_id,
+        device_id=device_id,
+        target=CANCELLED,
+        action="cancel",
     )

@@ -33,6 +33,10 @@ def make_engine(url: str) -> Engine:
     def on_begin(connection):
         """Take the write lock up front, so read-then-write logic
         (like "next token = max + 1") can't interleave with another request."""
+        # Read-only sessions (get_read_session) opt out, so the doctor's sync
+        # polling never makes reception wait. They must never write.
+        if connection.get_execution_options().get("deferred"):
+            return
         connection.exec_driver_sql("BEGIN IMMEDIATE")
 
     return engine
@@ -40,10 +44,19 @@ def make_engine(url: str) -> Engine:
 
 engine = make_engine(DATABASE_URL)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+ReadSessionLocal = sessionmaker(
+    bind=engine.execution_options(deferred=True), expire_on_commit=False
+)
 
 
 def get_session() -> Iterator[Session]:
     """One session per request. Services commit; anything uncommitted is
     rolled back when the session closes."""
     with SessionLocal() as session:
+        yield session
+
+
+def get_read_session() -> Iterator[Session]:
+    """Read-only session: no write lock. Use only for GET endpoints."""
+    with ReadSessionLocal() as session:
         yield session

@@ -3,9 +3,10 @@ import uuid
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app import config
 from app.db import get_session
 from app.deps import AuthContext, require_role
-from app.services import queue
+from app.services import pairing, queue
 from app.services.errors import InvalidTransition, NotFound
 from app.web import templates
 
@@ -14,7 +15,12 @@ reception_only = require_role("reception")
 
 
 def _ctx(ctx: AuthContext, **extra):
-    return {"user": ctx.user, "csrf_token": ctx.csrf_token, **extra}
+    return {
+        "user": ctx.user,
+        "csrf_token": ctx.csrf_token,
+        "hospital_name": config.HOSPITAL_NAME,
+        **extra,
+    }
 
 
 @router.get("")
@@ -60,8 +66,8 @@ def add_entry(
 ):
     try:
         uuid.UUID(request_id)
-    except ValueError:
-        raise HTTPException(400, "bad request_id") from None
+    except ValueError as exc:
+        raise HTTPException(400, "bad request_id") from exc
 
     values = dict(
         name=name, place=place, phone=phone, age=age, sex=sex, op_no=op_no, visit=visit
@@ -87,7 +93,7 @@ def add_entry(
             is_first_visit=(visit != "returning"),
         )
 
-    # htmx doesn't swap 4xx responses, so validation errors come back as 200
+    # HTMX doesn't swap 4xx responses, so validation errors come back as 200
     # with the form re-rendered.
     # On error keep the same request_id and values; on success rotate to a fresh id.
     return templates.TemplateResponse(
@@ -113,10 +119,24 @@ def cancel_entry(
 ):
     try:
         queue.cancel(db, entry_id=entry_id, user_id=ctx.user.id)
-    except NotFound:
-        raise HTTPException(404) from None
+    except NotFound as exc:
+        raise HTTPException(404) from exc
     except InvalidTransition:
         pass  # doctor already completed it; just refresh the list
     return templates.TemplateResponse(
         request, "_queue.html", _ctx(ctx, entries=queue.list_waiting(db), oob=False)
+    )
+
+
+@router.post("/pairing-code")
+def pairing_code(
+    request: Request,
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    code = pairing.create_code(db, user_id=ctx.user.id)
+    return templates.TemplateResponse(
+        request,
+        "_pair_box.html",
+        _ctx(ctx, code=code, minutes=pairing.CODE_TTL_MINUTES),
     )

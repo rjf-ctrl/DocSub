@@ -5,18 +5,17 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.deps import NotAuthenticated
-from app.routes import auth, desk
+from app.routes import auth, desk, sync
 
 app = FastAPI(title="DocSub")
-
 app.mount(
     "/static",
     StaticFiles(directory=Path(__file__).parent / "app" / "static"),
     name="static",
 )
-
 app.include_router(auth.router)
 app.include_router(desk.router)
+app.include_router(sync.router)
 
 
 @app.exception_handler(NotAuthenticated)

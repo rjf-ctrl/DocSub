@@ -14,3 +14,4 @@ button.link { background: none; border: 0; color: inherit; text-decoration: unde
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #ddd; }
 .error { color: #b00020; } .ok { color: #1b6e2d; } .muted { color: #777; }
+.code { font: 700 1.8rem ui-monospace, monospace; letter-spacing: .15em; margin: .3rem 0; }
