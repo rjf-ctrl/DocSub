@@ -1,0 +1,24 @@
+{% set v = values or {} %}
+<form id="desk-form" class="stack" hx-post="/desk/entries" hx-target="#desk-form"
+      hx-swap="outerHTML" hx-disabled-elt="find button">
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  {% if added %}<p class="ok">Token {{ added.token_no }}: {{ added.name }}</p>{% endif %}
+  <input type="hidden" name="request_id" value="{{ request_id }}">
+  <label>Name * <input name="name" value="{{ v.get('name', '') }}" required autofocus></label>
+  <label>Place <input name="place" value="{{ v.get('place', '') }}"></label>
+  <label>Phone <input name="phone" type="tel" value="{{ v.get('phone', '') }}"></label>
+  <label>Age <input name="age" inputmode="numeric" value="{{ v.get('age', '') }}"></label>
+  <label>Sex
+    <select name="sex">
+      {% for s in ["", "Male", "Female", "Other"] %}
+      <option value="{{ s }}" {% if v.get('sex') == s %}selected{% endif %}>{{ s or "-" }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>OP no. <input name="op_no" value="{{ v.get('op_no', '') }}"></label>
+  <fieldset>
+    <label><input type="radio" name="visit" value="first" {% if v.get('visit', 'first') == 'first' %}checked{% endif %}> First visit</label>
+    <label><input type="radio" name="visit" value="returning" {% if v.get('visit') == 'returning' %}checked{% endif %}> Returning</label>
+  </fieldset>
+  <button>Add to queue</button>
+</form>

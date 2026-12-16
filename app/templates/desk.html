@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Reception · DocSub{% endblock %}
+{% block body %}
+<header>
+  <strong>DocSub · Reception · {{ hospital_name }}</strong>
+  <span>{{ user.username }}
+    <button class="link" hx-post="/logout">Log out</button>
+  </span>
+</header>
+<main class="cols">
+  <section>
+    <h2>Register patient</h2>
+    {% include "_form.html" %}
+    <h2>Doctor's laptop</h2>
+    {% include "_pair_box.html" %}
+  </section>
+  <section>
+    {% include "_queue.html" %}
+  </section>
+</main>
+{% endblock %}

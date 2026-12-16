@@ -1,0 +1,9 @@
+<div id="pair-box">
+  {% if code %}
+  <p>Enter this code on the doctor's laptop (valid {{ minutes }} min, one use):</p>
+  <p class="code">{{ code }}</p>
+  {% endif %}
+  <button hx-post="/desk/pairing-code" hx-target="#pair-box" hx-swap="outerHTML">
+    {{ "New code" if code else "Pair doctor laptop" }}
+  </button>
+</div>
