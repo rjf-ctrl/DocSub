@@ -1,12 +1,33 @@
-# DATA
+# Local databases
 *.db
-ClinicData
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+ClinicData/
 
-#secrets
+# Local secrets
 .env
+.env.*
+*.pem
+*.key
 
-#python cache
+# Python
 __pycache__/
 *.py[cod]
-.pytest_cache/
 .venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs and local artifacts
+*.log
+*.pid
