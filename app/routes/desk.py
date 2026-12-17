@@ -1,13 +1,13 @@
+import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app import config
 from app.db import get_read_session, get_session
 from app.deps import AuthContext, require_read_role, require_role
-from app.services import pairing, queue
-from app.services.errors import InvalidTransition, NotFound
+from app.services import accounts, pairing, queue
+from app.services.errors import InvalidTransition, NotFound, ServiceError
 from app.web import templates
 
 router = APIRouter(prefix="/desk")
@@ -15,11 +15,17 @@ reception_only = require_role("reception")
 reception_read_only = require_read_role("reception")
 
 
-def _ctx(ctx: AuthContext, **extra):
+def _ctx(ctx: AuthContext, db: Session | None = None, **extra):
+    hospital_name = ""
+    if db is not None:
+        try:
+            hospital_name = accounts.get_desk_settings(db).hospital_name
+        except ServiceError:
+            hospital_name = "Hospital identity missing"
     return {
         "user": ctx.user,
         "csrf_token": ctx.csrf_token,
-        "hospital_name": config.HOSPITAL_NAME,
+        "hospital_name": hospital_name,
         **extra,
     }
 
@@ -34,7 +40,12 @@ def desk_page(
         request,
         "desk.html",
         _ctx(
-            ctx, entries=queue.list_waiting(db), request_id=str(uuid.uuid4()), values={}
+            ctx,
+            db=db,
+            entries=queue.list_waiting(db),
+            request_id=str(uuid.uuid4()),
+            values={},
+            desk_url=str(request.base_url).rstrip("/"),
         ),
     )
 
@@ -47,7 +58,9 @@ def queue_partial(
 ):
     # Polled every 10s: the doctor's sync can complete entries behind our back.
     return templates.TemplateResponse(
-        request, "_queue.html", _ctx(ctx, entries=queue.list_waiting(db), oob=False)
+        request,
+        "_queue.html",
+        _ctx(ctx, db=db, entries=queue.list_waiting(db), oob=False),
     )
 
 
@@ -108,6 +121,7 @@ def add_entry(
         "_entry_response.html",
         _ctx(
             ctx,
+            db=db,
             entries=queue.list_waiting(db),
             request_id=request_id if error else str(uuid.uuid4()),
             values=values if error else {},
@@ -131,7 +145,9 @@ def cancel_entry(
     except InvalidTransition:
         pass  # doctor already completed it; just refresh the list
     return templates.TemplateResponse(
-        request, "_queue.html", _ctx(ctx, entries=queue.list_waiting(db), oob=False)
+        request,
+        "_queue.html",
+        _ctx(ctx, db=db, entries=queue.list_waiting(db), oob=False),
     )
 
 
@@ -145,5 +161,154 @@ def pairing_code(
     return templates.TemplateResponse(
         request,
         "_pair_box.html",
-        _ctx(ctx, code=code, minutes=pairing.CODE_TTL_MINUTES),
+        _ctx(
+            ctx,
+            db=db,
+            code=code,
+            minutes=pairing.CODE_TTL_MINUTES,
+            desk_url=str(request.base_url).rstrip("/"),
+        ),
+    )
+
+
+@router.get("/staff")
+def staff_page(
+    request: Request,
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    settings = accounts.get_desk_settings(db)
+    users = accounts.list_users(db)
+    return templates.TemplateResponse(
+        request,
+        "staff.html",
+        _ctx(
+            ctx,
+            db=db,
+            users=users,
+            settings=settings,
+            temporary_password=None,
+            error=None,
+        ),
+    )
+
+
+@router.post("/staff/users")
+def staff_add(
+    request: Request,
+    username: str = Form(""),
+    password: str = Form(""),
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    try:
+        accounts.create_reception_user(
+            db,
+            username=username,
+            password=password,
+            acting_user_id=ctx.user.id,
+        )
+        error = None
+    except ServiceError as exc:
+        error = str(exc)
+    return _staff_response(request, db, ctx, error)
+
+
+@router.post("/staff/users/{target_id}/deactivate")
+def staff_deactivate(
+    target_id: int,
+    request: Request,
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    try:
+        accounts.deactivate_user(db, target_id=target_id, acting_user_id=ctx.user.id)
+        error = None
+    except ServiceError as exc:
+        error = str(exc)
+    return _staff_response(request, db, ctx, error)
+
+
+@router.post("/staff/users/{target_id}/reactivate")
+def staff_reactivate(
+    target_id: int,
+    request: Request,
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    try:
+        accounts.reactivate_user(db, target_id=target_id, acting_user_id=ctx.user.id)
+        error = None
+    except ServiceError as exc:
+        error = str(exc)
+    return _staff_response(request, db, ctx, error)
+
+
+@router.post("/staff/users/{target_id}/reset")
+def staff_reset(
+    target_id: int,
+    request: Request,
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    temporary_password = f"Temp-{secrets.token_urlsafe(10)}"
+    try:
+        accounts.reset_password(
+            db,
+            target_id=target_id,
+            temporary_password=temporary_password,
+            acting_user_id=ctx.user.id,
+        )
+        error = None
+    except ServiceError as exc:
+        temporary_password = None
+        error = str(exc)
+    return _staff_response(
+        request,
+        db,
+        ctx,
+        error,
+        temporary_password=temporary_password,
+    )
+
+
+@router.post("/staff/hospital")
+def staff_rename_hospital(
+    request: Request,
+    hospital_name: str = Form(""),
+    ctx: AuthContext = Depends(reception_only),
+    db: Session = Depends(get_session),
+):
+    try:
+        accounts.rename_hospital(
+            db,
+            hospital_name=hospital_name,
+            acting_user_id=ctx.user.id,
+        )
+        error = None
+    except ServiceError as exc:
+        error = str(exc)
+    return _staff_response(request, db, ctx, error)
+
+
+def _staff_response(
+    request: Request,
+    db: Session,
+    ctx: AuthContext,
+    error: str | None,
+    temporary_password: str | None = None,
+):
+    settings = accounts.get_desk_settings(db)
+    users = accounts.list_users(db)
+    return templates.TemplateResponse(
+        request,
+        "staff.html",
+        _ctx(
+            ctx,
+            db=db,
+            users=users,
+            settings=settings,
+            temporary_password=temporary_password,
+            error=error,
+        ),
     )

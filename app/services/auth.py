@@ -2,14 +2,14 @@ import hashlib
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import clock
 from app.models.session import UserSession
 from app.models.user import User
-from app.security import DUMMY_HASH, hash_password, verify_password
-from app.services import audit
+from app.security import DUMMY_HASH, verify_password
+from app.services import accounts, audit
+from app.services.accounts import find_user_for_login
 
 SESSION_TTL = timedelta(hours=12)
 
@@ -25,7 +25,7 @@ def _naive(dt):
 
 
 def authenticate(db: Session, username: str, password: str) -> User | None:
-    user = db.scalar(select(User).where(User.username == username))
+    user = find_user_for_login(db, username)
     if user is None or not user.is_active:
         verify_password(DUMMY_HASH, password)  # keep timing flat
         return None
@@ -90,7 +90,10 @@ def delete_session(db: Session, token: str, user_id: int) -> None:
 
 
 def create_user(db: Session, *, username: str, password: str, role: str) -> User:
-    user = User(username=username, password_hash=hash_password(password), role=role)
-    db.add(user)
-    db.commit()
-    return user
+    if role == "reception":
+        return accounts.create_reception_user(
+            db, username=username, password=password, acting_user_id=None
+        )
+    if role == "doctor":
+        return accounts.create_doctor_user(db, username=username, password=password)
+    raise ValueError("Invalid role")

@@ -3,7 +3,6 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app import config
 from app.db import get_read_session, get_session
 from app.deps import current_device
 from app.models.device import Device
@@ -16,8 +15,9 @@ from app.schemas import (
     PairIn,
     PairOut,
     QueueEntryOut,
+    WhoAmIOut,
 )
-from app.services import pairing, queue
+from app.services import accounts, pairing, queue
 from app.services.errors import InvalidTransition, NotFound
 
 router = APIRouter(prefix="/sync")
@@ -29,8 +29,9 @@ MAX_FAILURES = 5
 WINDOW_SECONDS = 60.0
 
 
-def _hospital() -> HospitalOut:
-    return HospitalOut(id=config.HOSPITAL_ID, name=config.HOSPITAL_NAME)
+def _hospital(db: Session) -> HospitalOut:
+    settings = accounts.get_desk_settings(db)
+    return HospitalOut(id=settings.hospital_id, name=settings.hospital_name)
 
 
 @router.post("/pair", response_model=PairOut)
@@ -44,7 +45,23 @@ def pair(body: PairIn, db: Session = Depends(get_session)):
     except pairing.InvalidPairingCode as exc:
         _failures.append(now)
         raise HTTPException(400, "Invalid or expired pairing code") from exc
-    return PairOut(token=token, device_id=device.id, hospital=_hospital())
+    try:
+        hospital = _hospital(db)
+    except NotFound as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return PairOut(token=token, device_id=device.id, hospital=hospital)
+
+
+@router.get("/whoami", response_model=WhoAmIOut)
+def whoami(
+    _device: Device = Depends(current_device),
+    db: Session = Depends(get_read_session),
+):
+    try:
+        hospital = _hospital(db)
+    except NotFound as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return WhoAmIOut(hospital=hospital)
 
 
 @router.get("/entries", response_model=EntriesOut)
@@ -57,8 +74,12 @@ def entries(
     rows = queue.list_since(db, since_rev, limit + 1)  # +1 to learn if there's more
     has_more = len(rows) > limit
     rows = rows[:limit]
+    try:
+        hospital = _hospital(db)
+    except NotFound as exc:
+        raise HTTPException(503, str(exc)) from exc
     return EntriesOut(
-        hospital=_hospital(),
+        hospital=hospital,
         latest_rev=rows[-1].rev if rows else since_rev,
         has_more=has_more,
         entries=[QueueEntryOut.model_validate(r) for r in rows],

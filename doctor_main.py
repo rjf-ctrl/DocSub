@@ -10,9 +10,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app import doctor_db
 from app.db import get_session
 from app.deps import NotAuthenticated
-from app.routes import doctor
+from app.routes import auth, doctor
 
 app = FastAPI(title="DocSub", docs_url=None, redoc_url=None, openapi_url=None)
+app.state.mode = "doctor"
 app.state.session_cookie_name = "docsub_doctor_session"
 # Blocks DNS-rebinding: only localhost Host headers are served.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -21,6 +22,7 @@ app.mount(
 )
 app.mount("/icons", StaticFiles(directory=Path(__file__).parent / "icons"), "icons")
 
+app.include_router(auth.router)
 app.include_router(doctor.router)
 # Login and routes must use the doctor DB, not the desk DB.
 app.dependency_overrides[get_session] = doctor_db.get_doctor_session

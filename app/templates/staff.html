@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Reception Staff · DocSub{% endblock %}
+{% block body %}
+<div class="reception-app">
+  <header class="app-header">
+    <a class="brand-mark" href="/desk" aria-label="DocSub reception home">
+      <img src="/icons/logo.svg" alt="">
+    </a>
+    <h1>DocSub</h1>
+    <button class="profile-button" type="button" hx-post="/logout" aria-label="Log out {{ user.username }}" title="Log out {{ user.username }}">
+      <img src="/icons/profile.svg" alt="">
+    </button>
+  </header>
+  <main class="staff-page">
+    {% if error %}<p class="error form-message">{{ error }}</p>{% endif %}
+    {% if temporary_password %}
+    <p class="form-message ok">Temporary password (shown once): <strong>{{ temporary_password }}</strong></p>
+    {% endif %}
+
+    <section class="staff-card">
+      <h2>Hospital identity</h2>
+      <form class="staff-inline-form" hx-post="/desk/staff/hospital" hx-target="body" hx-swap="outerHTML">
+        <label>Hospital name
+          <input name="hospital_name" value="{{ settings.hospital_name }}" required maxlength="200">
+        </label>
+        <button class="primary-button" type="submit">Rename hospital</button>
+      </form>
+    </section>
+
+    <section class="staff-card">
+      <h2>Reception staff</h2>
+      <form class="staff-inline-form" hx-post="/desk/staff/users" hx-target="body" hx-swap="outerHTML">
+        <label>Username
+          <input name="username" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9._-]{3,32}">
+        </label>
+        <label>Password
+          <input name="password" type="password" required minlength="10" maxlength="128">
+        </label>
+        <button class="primary-button" type="submit">Add receptionist</button>
+      </form>
+
+      <div class="staff-table-wrap">
+        <table class="staff-table">
+          <thead><tr><th>Username</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+          {% for staff_user in users %}
+            <tr>
+              <td><strong>{{ staff_user.username }}</strong></td>
+              <td>{{ "Active" if staff_user.is_active else "Deactivated" }}</td>
+              <td class="staff-actions">
+                {% if staff_user.is_active %}
+                  {% if staff_user.id != user.id %}
+                  <button hx-post="/desk/staff/users/{{ staff_user.id }}/deactivate" hx-target="body" hx-swap="outerHTML">Deactivate</button>
+                  {% endif %}
+                {% else %}
+                  <button hx-post="/desk/staff/users/{{ staff_user.id }}/reactivate" hx-target="body" hx-swap="outerHTML">Reactivate</button>
+                {% endif %}
+                <button hx-post="/desk/staff/users/{{ staff_user.id }}/reset" hx-target="body" hx-swap="outerHTML">Reset password</button>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+{% endblock %}
