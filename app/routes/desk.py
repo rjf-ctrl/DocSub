@@ -4,14 +4,15 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app import config
-from app.db import get_session
-from app.deps import AuthContext, require_role
+from app.db import get_read_session, get_session
+from app.deps import AuthContext, require_read_role, require_role
 from app.services import pairing, queue
 from app.services.errors import InvalidTransition, NotFound
 from app.web import templates
 
 router = APIRouter(prefix="/desk")
 reception_only = require_role("reception")
+reception_read_only = require_read_role("reception")
 
 
 def _ctx(ctx: AuthContext, **extra):
@@ -26,8 +27,8 @@ def _ctx(ctx: AuthContext, **extra):
 @router.get("")
 def desk_page(
     request: Request,
-    ctx: AuthContext = Depends(reception_only),
-    db: Session = Depends(get_session),
+    ctx: AuthContext = Depends(reception_read_only),
+    db: Session = Depends(get_read_session),
 ):
     return templates.TemplateResponse(
         request,
@@ -41,8 +42,8 @@ def desk_page(
 @router.get("/queue")
 def queue_partial(
     request: Request,
-    ctx: AuthContext = Depends(reception_only),
-    db: Session = Depends(get_session),
+    ctx: AuthContext = Depends(reception_read_only),
+    db: Session = Depends(get_read_session),
 ):
     # Polled every 10s: the doctor's sync can complete entries behind our back.
     return templates.TemplateResponse(
@@ -72,13 +73,19 @@ def add_entry(
     values = dict(
         name=name, place=place, phone=phone, age=age, sex=sex, op_no=op_no, visit=visit
     )
+    name = name.strip()
     age = age.strip()
+    sex = sex.strip()
     error = None
     entry = None
-    if age and not (age.isdigit() and 0 < int(age) < 130):
-        error = "Age must be a number between 1 and 129"
-    elif not name.strip():
+    if not name:
         error = "Name is required"
+    elif not age:
+        error = "Age is required"
+    elif not (age.isdigit() and 0 < int(age) < 130):
+        error = "Age must be a number between 1 and 129"
+    elif sex not in {"Male", "Female", "Other"}:
+        error = "Sex is required"
     else:
         entry = queue.add_entry(
             db,

@@ -1,21 +1,64 @@
 {% extends "base.html" %}
-{% block title %}DocSub: outstanding patients{% endblock %}
+{% block title %}DocSub · Doctor Dashboard{% endblock %}
 {% block body %}
-<header><strong>DocSub Doctor</strong><button class="link" hx-post="/logout">Log out</button></header>
-<main class="cols">
-  <form class="stack" hx-post="/pair" hx-target="#list" hx-swap="innerHTML">
-    <h2>Pair a hospital</h2>
-    <label>Desk server address <input name="base_url" required placeholder="http://192.168.1.10:8000"></label>
-    <label>Pairing code <input name="code" required autocomplete="off"></label>
-    <button>Pair</button>
-  </form>
-  <section
-    id="list"
-    hx-post="/sync"
-    hx-trigger="load, every 15s"
-    hx-target="#list"
-    hx-swap="innerHTML"
-    hx-sync="this:drop"
-  >{% include "_outstanding.html" %}</section>
-</main>
+<div class="doctor-app">
+  <header class="doctor-header">
+    <a class="brand-mark" href="/" aria-label="DocSub home">
+      <img src="/icons/logo.svg" alt="">
+    </a>
+    <h1>DocSub</h1>
+    <button class="profile-button" type="button" hx-post="/logout" aria-label="Log out" title="Log out">
+      <img src="/icons/profile.svg" alt="">
+    </button>
+  </header>
+
+  <main class="doctor-dashboard">
+    <section class="queue-panel" aria-labelledby="queue-heading">
+      <section
+        id="list"
+        hx-post="/sync"
+        hx-include="#hospital-filter"
+        hx-trigger="load, every 15s"
+        hx-target="#list"
+        hx-swap="innerHTML"
+        hx-sync="this:drop"
+      >{% include "_outstanding.html" %}</section>
+    </section>
+
+    <aside class="control-panel" aria-label="Dashboard controls">
+      <form id="hospital-filter" class="hospital-filter" method="get" action="/">
+        <label for="hospital-select">Hospital</label>
+        <div class="select-wrap">
+          <select id="hospital-select" name="hospital_id" onchange="this.form.submit()">
+            {% if hospitals %}
+              {% for hospital in hospitals %}
+                <option value="{{ hospital.id }}" {% if hospital.id == selected_hospital_id %}selected{% endif %}>{{ hospital.name }}</option>
+              {% endfor %}
+            {% else %}
+              <option value="">No hospitals paired</option>
+            {% endif %}
+          </select>
+        </div>
+      </form>
+
+      <nav class="dashboard-actions" aria-label="Medical bases">
+        <a class="action-button" href="#" aria-label="Medicine Base, not yet available">Medicine Base</a>
+        <a class="action-button" href="#" aria-label="Patient Base, not yet available">Patient Base</a>
+      </nav>
+
+      <details class="pair-hospital">
+        <summary>Pair a hospital</summary>
+        <form class="pair-form" hx-post="/pair" hx-target="#list" hx-swap="innerHTML">
+          <label>Desk server address
+            <input name="base_url" required placeholder="http://127.0.0.1:8000">
+          </label>
+          <label>Pairing code
+            <input name="code" required autocomplete="off">
+          </label>
+          <button type="submit">Pair</button>
+        </form>
+      </details>
+    </aside>
+  </main>
+</div>
 {% endblock %}

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from app import clock
-from app.db import get_session
+from app.db import get_read_session, get_session
 from app.models.queue import QueueEntry
 from app.models.user import User
 from app.security import hash_password
@@ -23,6 +23,7 @@ def client(session_factory, now):
             yield s
 
     app.dependency_overrides[get_session] = override
+    app.dependency_overrides[get_read_session] = override
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
@@ -128,7 +129,12 @@ def test_add_entry_shows_token_and_queue(client, session, now):
 def test_double_submit_creates_one_entry(client, session, now):
     make_user(session)
     csrf = login(client)
-    data = {"request_id": str(uuid.uuid4()), "name": "Asha"}
+    data = {
+        "request_id": str(uuid.uuid4()),
+        "name": "Asha",
+        "age": "34",
+        "sex": "Female",
+    }
     for _ in range(2):
         client.post("/desk/entries", headers={"X-CSRF-Token": csrf}, data=data)
     assert count_entries(session) == 1
@@ -141,9 +147,35 @@ def test_validation_error_keeps_values(client, session, now):
     r = client.post(
         "/desk/entries",
         headers={"X-CSRF-Token": csrf},
-        data={"request_id": str(uuid.uuid4()), "name": "Asha", "age": "abc"},
+        data={
+            "request_id": str(uuid.uuid4()),
+            "name": "Asha",
+            "age": "abc",
+            "sex": "Female",
+        },
     )
     assert "Age must be" in r.text and 'value="Asha"' in r.text
+    assert count_entries(session) == 0
+
+
+@pytest.mark.parametrize(
+    ("missing_field", "data", "message"),
+    [
+        ("name", {"age": "34", "sex": "Female"}, "Name is required"),
+        ("age", {"name": "Asha", "sex": "Female"}, "Age is required"),
+        ("sex", {"name": "Asha", "age": "34"}, "Sex is required"),
+    ],
+)
+def test_required_patient_fields(client, session, now, missing_field, data, message):
+    make_user(session)
+    csrf = login(client)
+    data["request_id"] = str(uuid.uuid4())
+    r = client.post(
+        "/desk/entries",
+        headers={"X-CSRF-Token": csrf},
+        data=data,
+    )
+    assert message in r.text
     assert count_entries(session) == 0
 
 
@@ -154,7 +186,12 @@ def test_cancel_removes_from_queue(client, session, now):
     client.post(
         "/desk/entries",
         headers={"X-CSRF-Token": csrf},
-        data={"request_id": str(uuid.uuid4()), "name": "Asha"},
+        data={
+            "request_id": str(uuid.uuid4()),
+            "name": "Asha",
+            "age": "34",
+            "sex": "Female",
+        },
     )
     entry_id = session.scalar(select(QueueEntry.id))
     session.commit()  # release the write lock BEGIN IMMEDIATE took for the read

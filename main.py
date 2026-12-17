@@ -13,6 +13,11 @@ app.mount(
     StaticFiles(directory=Path(__file__).parent / "app" / "static"),
     name="static",
 )
+app.mount(
+    "/icons",
+    StaticFiles(directory=Path(__file__).parent / "icons"),
+    name="icons",
+)
 app.include_router(auth.router)
 app.include_router(desk.router)
 app.include_router(sync.router)

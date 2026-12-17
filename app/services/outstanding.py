@@ -5,12 +5,18 @@ from app import clock
 from app.models.doctor import Hospital, QueueItem
 
 
-def list_outstanding(db: Session) -> list[tuple[QueueItem, str]]:
-    return db.execute(
+def list_outstanding(
+    db: Session, hospital_id: str | None = None
+) -> list[tuple[QueueItem, str]]:
+    statement = (
         select(QueueItem, Hospital.name)
         .join(Hospital, Hospital.id == QueueItem.hospital_id)
         .where(QueueItem.status == "waiting", QueueItem.done_at.is_(None))
-        .order_by(QueueItem.queue_date, Hospital.name, QueueItem.token_no)
+    )
+    if hospital_id:
+        statement = statement.where(QueueItem.hospital_id == hospital_id)
+    return db.execute(
+        statement.order_by(QueueItem.queue_date, Hospital.name, QueueItem.token_no)
     ).all()
 
 

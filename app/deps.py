@@ -43,8 +43,29 @@ def current_auth(request: Request, db: Session = Depends(get_session)) -> AuthCo
     return AuthContext(user=user, csrf_token=sess.csrf_token)
 
 
+def current_read_auth(
+    request: Request, db: Session = Depends(get_read_session)
+) -> AuthContext:
+    """Authenticate GET requests without taking a write lock."""
+    token = request.cookies.get(session_cookie_name(request))
+    found = auth_service.lookup_read(db, token) if token else None
+    if found is None:
+        raise NotAuthenticated
+    user, sess = found
+    return AuthContext(user=user, csrf_token=sess.csrf_token)
+
+
 def require_role(*roles: str):
     def dep(ctx: AuthContext = Depends(current_auth)) -> AuthContext:
+        if ctx.user.role not in roles:
+            raise HTTPException(403, "Forbidden")
+        return ctx
+
+    return dep
+
+
+def require_read_role(*roles: str):
+    def dep(ctx: AuthContext = Depends(current_read_auth)) -> AuthContext:
         if ctx.user.role not in roles:
             raise HTTPException(403, "Forbidden")
         return ctx

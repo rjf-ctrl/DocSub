@@ -1,21 +1,40 @@
 {% extends "base.html" %}
 {% block title %}Reception · DocSub{% endblock %}
 {% block body %}
-<header>
-  <strong>DocSub · Reception · {{ hospital_name }}</strong>
-  <span>{{ user.username }}
-    <button class="link" hx-post="/logout">Log out</button>
-  </span>
-</header>
-<main class="cols">
-  <section>
-    <h2>Register patient</h2>
-    {% include "_form.html" %}
-    <h2>Doctor's laptop</h2>
-    {% include "_pair_box.html" %}
-  </section>
-  <section>
-    {% include "_queue.html" %}
-  </section>
-</main>
+<div class="reception-app">
+  <header class="app-header">
+    <a class="brand-mark" href="/desk" aria-label="DocSub reception home">
+      <img src="/icons/logo.svg" alt="">
+    </a>
+    <h1>DocSub</h1>
+    <button class="profile-button" type="button" hx-post="/logout" aria-label="Log out {{ user.username }}" title="Log out {{ user.username }}">
+      <img src="/icons/profile.svg" alt="">
+    </button>
+  </header>
+
+  <main class="reception-dashboard">
+    <section class="registration-panel" aria-labelledby="register-heading">
+      <div class="panel-heading">
+        <span class="panel-icon"><img src="/icons/visit.svg" alt=""></span>
+        <div>
+          <p class="eyebrow">{{ hospital_name }}</p>
+          <h2 id="register-heading">Register patient</h2>
+        </div>
+      </div>
+      {% include "_form.html" %}
+
+      <div class="pairing-section">
+        <div class="pairing-heading">
+          <span class="small-icon"><img src="/icons/medicine.svg" alt=""></span>
+          <h3>Doctor's laptop</h3>
+        </div>
+        {% include "_pair_box.html" %}
+      </div>
+    </section>
+
+    <section class="reception-queue-panel" aria-label="Waiting queue">
+      {% include "_queue.html" %}
+    </section>
+  </main>
+</div>
 {% endblock %}
