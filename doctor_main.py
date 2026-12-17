@@ -19,6 +19,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost
 app.mount(
     "/static", StaticFiles(directory=Path(__file__).parent / "app" / "static"), "static"
 )
+app.mount("/icons", StaticFiles(directory=Path(__file__).parent / "icons"), "icons")
 
 app.include_router(doctor.router)
 # Login and routes must use the doctor DB, not the desk DB.

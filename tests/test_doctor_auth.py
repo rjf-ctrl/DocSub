@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker
 import doctor_main
 import main as desk_main
 from app import doctor_db
-from app.db import Base, get_session, make_engine
+from app.db import Base, get_read_session, get_session, make_engine
 from app.models import User
 from app.models.doctor import Hospital
 from app.routes import doctor as doctor_routes
@@ -56,6 +56,9 @@ def test_desk_and_doctor_sessions_do_not_overwrite_each_other(tmp_path, monkeypa
             yield db
 
     monkeypatch.setitem(desk_main.app.dependency_overrides, get_session, desk_session)
+    monkeypatch.setitem(
+        desk_main.app.dependency_overrides, get_read_session, desk_session
+    )
 
     with doctor_factory() as db:
         db.add(

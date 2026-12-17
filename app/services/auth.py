@@ -66,6 +66,19 @@ def lookup(db: Session, token: str) -> tuple[User, UserSession] | None:
     return user, row
 
 
+def lookup_read(db: Session, token: str) -> tuple[User, UserSession] | None:
+    """Read-only session lookup for GET requests."""
+    row = db.get(UserSession, _hash(token))
+    if row is None:
+        return None
+    if _naive(row.expires_at) <= _naive(clock.utc_now()):
+        return None
+    user = db.get(User, row.user_id)
+    if user is None or not user.is_active:
+        return None
+    return user, row
+
+
 def delete_session(db: Session, token: str, user_id: int) -> None:
     row = db.get(UserSession, _hash(token))
     if row is not None:

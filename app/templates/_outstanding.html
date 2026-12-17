@@ -1,18 +1,55 @@
-<p role="status">{{ message }}</p>
-<p class="muted">Updates automatically every 15 seconds.</p>
-<h2>Outstanding patients ({{ rows|length }})</h2>
+<div class="queue-heading-row">
+  <div>
+    <p class="eyebrow">Live queue</p>
+    <h2 id="queue-heading">Outstanding Patients <span>{{ rows|length }}</span></h2>
+  </div>
+  <p class="sync-status{% if message %} transient-status{% endif %}" role="status">{{ message or "Updates automatically" }}</p>
+</div>
+
 {% if rows %}
-<table>
-  <tr><th>Date</th><th>Hospital</th><th>Token</th><th>Name</th><th>Age/Sex</th><th>OP no</th><th></th></tr>
-  {% for item, hospital in rows %}
-  <tr>
-    <td>{{ item.queue_date }}</td><td>{{ hospital }}</td><td>{{ item.token_no }}</td>
-    <td>{{ item.name }}</td><td>{{ item.age if item.age is not none else "" }} {{ item.sex or "" }}</td>
-    <td>{{ item.op_no or "" }}</td>
-    <td><button hx-post="/done/{{ item.id }}" hx-target="#list">Mark seen</button></td>
-  </tr>
-  {% endfor %}
-</table>
+<div class="queue-table-wrap">
+  <table class="queue-table">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Token</th>
+        <th>Patient</th>
+        <th>Age/Sex</th>
+        <th>OP No.</th>
+        <th><span class="visually-hidden">Action</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item, hospital in rows %}
+      <tr>
+        <td data-label="Date">{{ item.queue_date }}</td>
+        <td data-label="Token"><strong class="token">{{ item.token_no }}</strong></td>
+        <td data-label="Patient">
+          <strong>{{ item.name }}</strong>
+          {% if item.place %}<span class="patient-place">{{ item.place }}</span>{% endif %}
+        </td>
+        <td data-label="Age/Sex">{{ item.age if item.age is not none else "" }}{% if item.age is not none and item.sex %} / {% endif %}{{ item.sex or "" }}</td>
+        <td data-label="OP No.">{{ item.op_no or "—" }}</td>
+        <td>
+          <button
+            class="seen-button"
+            type="button"
+            hx-post="/done/{{ item.id }}"
+            hx-vals='{"hospital_id": "{{ selected_hospital_id }}"}'
+            hx-target="#list"
+            hx-swap="innerHTML"
+            hx-on:click="this.textContent='Completed'; this.disabled=true"
+          >Mark seen</button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% else %}
-<p class="muted">No one is waiting.</p>
+<div class="empty-state">
+  <div class="empty-state-icon" aria-hidden="true">✓</div>
+  <h3>No patients waiting</h3>
+  <p>The outstanding queue is clear for this hospital.</p>
+</div>
 {% endif %}
