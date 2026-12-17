@@ -6,6 +6,7 @@ from sqlalchemy.orm import sessionmaker
 import app.models  # noqa: F401  (registers all tables on Base.metadata)
 from app import clock
 from app.db import Base, make_engine
+from app.models.desk_settings import DeskSettings
 from app.models.user import User
 
 FIXED_NOW = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
@@ -54,5 +55,14 @@ def user(session, now):
         created_at=FIXED_NOW,
     )
     session.add(u)
+    if session.get(DeskSettings, 1) is None:
+        session.add(
+            DeskSettings(
+                id=1,
+                hospital_id="dev-hospital",
+                hospital_name="Dev Hospital",
+                created_at=FIXED_NOW,
+            )
+        )
     session.commit()
     return u

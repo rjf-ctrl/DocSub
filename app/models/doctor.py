@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -18,6 +18,22 @@ class Hospital(DoctorBase):
     token: Mapped[str] = mapped_column(String(100))
     last_rev: Mapped[int] = mapped_column(default=0)
     last_synced_at: Mapped[datetime | None]
+
+
+class DoctorState(DoctorBase):
+    __tablename__ = "doctor_state"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["selected_hospital_id"],
+            ["hospitals.id"],
+            name="fk_doctor_state_selected_hospital",
+            ondelete="SET NULL",
+        ),
+        CheckConstraint("id = 1", name="ck_doctor_state_single_row"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    selected_hospital_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class Patient(DoctorBase):

@@ -9,6 +9,10 @@ class HospitalOut(BaseModel):
     name: str
 
 
+class WhoAmIOut(BaseModel):
+    hospital: HospitalOut
+
+
 class QueueEntryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

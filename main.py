@@ -8,6 +8,7 @@ from app.deps import NotAuthenticated
 from app.routes import auth, desk, sync
 
 app = FastAPI(title="DocSub")
+app.state.mode = "desk"
 app.mount(
     "/static",
     StaticFiles(directory=Path(__file__).parent / "app" / "static"),

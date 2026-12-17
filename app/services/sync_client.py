@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import clock
 from app.models.doctor import Hospital, QueueItem
-from app.schemas import CompleteOut, EntriesOut, PairOut
+from app.schemas import CompleteOut, EntriesOut, PairOut, WhoAmIOut
 from app.services.errors import NotFound, ServiceError
 
 FIELDS = (
@@ -19,6 +19,16 @@ FIELDS = (
 
 class SyncError(ServiceError):
     pass
+
+
+def whoami(client: httpx.Client, base_url: str, token: str) -> WhoAmIOut:
+    return _call(
+        client,
+        "GET",
+        f"{base_url.rstrip('/')}/sync/whoami",
+        WhoAmIOut,
+        headers={"Authorization": f"Bearer {token}"},
+    )
 
 
 def _call(client: httpx.Client, method: str, url: str, schema, **kw):
@@ -111,5 +121,11 @@ def sync(db: Session, client: httpx.Client, hospital_id: str) -> int:
     if h is None:
         raise NotFound("Unknown hospital")
     auth = {"Authorization": f"Bearer {h.token}"}
+    identity = whoami(client, h.base_url, h.token)
+    if identity.hospital.id != h.id:
+        raise SyncError("Desk hospital identity changed")
+    if identity.hospital.name != h.name:
+        h.name = identity.hospital.name
+        db.commit()
     _push(db, client, h, auth)
     return _pull(db, client, h, auth)

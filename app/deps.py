@@ -26,6 +26,7 @@ def session_cookie_name(request: Request) -> str:
 class AuthContext:
     user: User
     csrf_token: str
+    session_id: str
 
 
 def current_auth(request: Request, db: Session = Depends(get_session)) -> AuthContext:
@@ -40,7 +41,11 @@ def current_auth(request: Request, db: Session = Depends(get_session)) -> AuthCo
         sent = request.headers.get("X-CSRF-Token", "")
         if not secrets.compare_digest(sent.encode(), sess.csrf_token.encode()):
             raise HTTPException(403, "CSRF check failed")
-    return AuthContext(user=user, csrf_token=sess.csrf_token)
+    return AuthContext(
+        user=user,
+        csrf_token=sess.csrf_token,
+        session_id=sess.id,
+    )
 
 
 def current_read_auth(
@@ -52,13 +57,19 @@ def current_read_auth(
     if found is None:
         raise NotAuthenticated
     user, sess = found
-    return AuthContext(user=user, csrf_token=sess.csrf_token)
+    return AuthContext(
+        user=user,
+        csrf_token=sess.csrf_token,
+        session_id=sess.id,
+    )
 
 
 def require_role(*roles: str):
     def dep(ctx: AuthContext = Depends(current_auth)) -> AuthContext:
         if ctx.user.role not in roles:
             raise HTTPException(403, "Forbidden")
+        if ctx.user.must_change_password:
+            raise HTTPException(403, "Password change required")
         return ctx
 
     return dep
@@ -68,6 +79,8 @@ def require_read_role(*roles: str):
     def dep(ctx: AuthContext = Depends(current_read_auth)) -> AuthContext:
         if ctx.user.role not in roles:
             raise HTTPException(403, "Forbidden")
+        if ctx.user.must_change_password:
+            raise HTTPException(403, "Password change required")
         return ctx
 
     return dep

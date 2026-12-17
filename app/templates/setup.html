@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}DocSub Setup{% endblock %}
+{% block body %}
+<main class="narrow setup-page">
+  <h1>DocSub Setup</h1>
+  <p class="muted">{% if mode == "desk" %}Create the hospital and first receptionist account.{% else %}Create the doctor account.{% endif %}</p>
+  {% if error %}<p class="error form-message">{{ error }}</p>{% endif %}
+  <form method="post" action="/setup" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if mode == "desk" %}
+    <label>Hospital name *
+      <input name="hospital_name" required maxlength="200" autofocus>
+    </label>
+    {% endif %}
+    <label>Username *
+      <input name="username" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9._-]{3,32}" {% if mode == "doctor" %}autofocus{% endif %}>
+    </label>
+    <label>Password *
+      <input name="password" type="password" required minlength="10" maxlength="128">
+    </label>
+    <button class="primary-button" type="submit">Complete setup</button>
+  </form>
+</main>
+{% endblock %}

@@ -680,6 +680,26 @@ th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #ddd;
   font-size: 12px;
 }
 
+.desk-address {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 12px;
+  color: #71817f;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.desk-address code {
+  overflow-wrap: anywhere;
+  border: 1px solid #dfe7e4;
+  border-radius: 8px;
+  background: #fff;
+  color: #173b4d;
+  padding: 8px 9px;
+  font: 600 12px ui-monospace, monospace;
+  user-select: all;
+}
+
 .pairing-code {
   margin: 8px 0;
   color: #173b4d;
@@ -853,5 +873,128 @@ th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #ddd;
 
   .reception-table {
     min-width: 620px;
+  }
+}
+
+.setup-page,
+.change-password-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  padding: 24px;
+  background: #eef2f1;
+}
+
+.setup-page h1,
+.change-password-page h1 {
+  margin: 0 0 10px;
+  color: #173b4d;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.setup-page .stack,
+.change-password-page .stack {
+  gap: 12px;
+}
+
+.staff-page {
+  width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  overflow: auto;
+  background: #eef2f1;
+}
+
+.staff-card {
+  max-width: 980px;
+  border: 1px solid #d5dfdc;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(23, 59, 77, .07);
+  padding: 18px;
+}
+
+.staff-card h2 {
+  margin: 0 0 14px;
+  color: #173b4d;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.staff-inline-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(180px, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.staff-inline-form label {
+  display: grid;
+  gap: 6px;
+  color: #62736f;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.staff-inline-form input {
+  height: 42px;
+  box-sizing: border-box;
+  border: 1px solid #ccd8d5;
+  border-radius: 9px;
+  padding: 8px 10px;
+  color: #173b4d;
+}
+
+.staff-inline-form .primary-button {
+  min-height: 42px;
+  padding: 0 14px;
+}
+
+.staff-table-wrap {
+  overflow: auto;
+  border: 1px solid #dfe7e4;
+  border-radius: 12px;
+}
+
+.staff-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.staff-table th,
+.staff-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #edf1ef;
+  text-align: left;
+}
+
+.staff-table th {
+  background: #173b4d;
+  color: #fff;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.staff-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.staff-actions button {
+  border: 1px solid #cbd8d5;
+  border-radius: 8px;
+  background: #fff;
+  color: #173b4d;
+  padding: 7px 9px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 700px) {
+  .staff-inline-form {
+    grid-template-columns: 1fr;
   }
 }

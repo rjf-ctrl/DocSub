@@ -97,6 +97,75 @@ def test_desk_and_doctor_sessions_do_not_overwrite_each_other(tmp_path, monkeypa
     desk_engine.dispose()
 
 
+def test_successful_pair_redirects_and_selects_hospital(tmp_path, monkeypatch):
+    engine = make_engine(f"sqlite:///{tmp_path / 'pair-doctor.db'}")
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    monkeypatch.setattr(doctor_db, "engine", engine)
+    monkeypatch.setattr(doctor_db, "DoctorSession", factory)
+    doctor_db.create_tables()
+
+    with factory() as db:
+        db.add(
+            User(
+                username="doctor",
+                password_hash=hash_password("pw"),
+                role="doctor",
+            )
+        )
+        db.commit()
+
+    def fake_pair(db, _client, *, base_url, code):
+        hospital = Hospital(
+            id="hospital-new",
+            name="New Hospital",
+            base_url=base_url,
+            token="token",
+            last_rev=0,
+        )
+        db.add(hospital)
+        db.commit()
+        return hospital
+
+    monkeypatch.setattr(doctor_routes.sync_client, "pair", fake_pair)
+    monkeypatch.setattr(
+        doctor_routes.sync_client,
+        "sync",
+        lambda _db, _client, _hospital_id: 2,
+    )
+
+    with TestClient(doctor_main.app, base_url="http://localhost") as client:
+        client.post("/login", data={"username": "doctor", "password": "pw"})
+        page = client.get("/")
+        csrf = re.search(r'X-CSRF-Token": "([^"]+)"', page.text).group(1)
+        response = client.post(
+            "/pair",
+            headers={"X-CSRF-Token": csrf},
+            data={"base_url": "http://127.0.0.1:8000", "code": "123456"},
+        )
+
+    assert response.status_code == 204
+    assert response.headers["HX-Redirect"] == "/?hospital_id=hospital-new"
+    engine.dispose()
+
+
+def test_doctor_setup_is_mounted(tmp_path, monkeypatch):
+    engine = make_engine(f"sqlite:///{tmp_path / 'setup-doctor.db'}")
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    monkeypatch.setattr(doctor_db, "engine", engine)
+    monkeypatch.setattr(doctor_db, "DoctorSession", factory)
+    doctor_db.create_tables()
+
+    with TestClient(
+        doctor_main.app,
+        base_url="http://localhost",
+        client=("127.0.0.1", 50000),
+    ) as client:
+        response = client.get("/setup")
+        assert response.status_code == 200
+        assert "Create the doctor account" in response.text
+    engine.dispose()
+
+
 def test_automatic_sync_updates_all_hospitals(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{tmp_path / 'doctor.db'}")
     factory = sessionmaker(bind=engine, expire_on_commit=False)

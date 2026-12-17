@@ -1,5 +1,9 @@
 <div id="pair-box">
   {% if code %}
+  <div class="desk-address">
+    <span>Desk address for the doctor</span>
+    <code>{{ desk_url }}</code>
+  </div>
   <p class="pairing-instruction">Enter this code on the doctor's laptop. Valid for {{ minutes }} minutes.</p>
   <p class="pairing-code">{{ code }}</p>
   {% endif %}

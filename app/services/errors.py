@@ -8,3 +8,15 @@ class NotFound(ServiceError):
 
 class InvalidTransition(ServiceError):
     pass
+
+
+class ValidationError(ServiceError):
+    pass
+
+
+class Conflict(ServiceError):
+    pass
+
+
+class Forbidden(ServiceError):
+    pass
